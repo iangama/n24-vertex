@@ -1,0 +1,60 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: vertex
+      POSTGRES_PASSWORD: vertex
+      POSTGRES_DB: vertex
+    ports:
+      - "5434:5432"
+    volumes:
+      - vertex_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vertex -d vertex"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  dbpush:
+    build:
+      context: ../api
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql://vertex:vertex@postgres:5432/vertex
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["sh", "-lc", "npx prisma db push && echo DB_PUSH_OK"]
+    restart: "no"
+
+  api:
+    build:
+      context: ../api
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql://vertex:vertex@postgres:5432/vertex
+      PORT: "3001"
+      LOG_PRETTY: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      dbpush:
+        condition: service_completed_successfully
+    ports:
+      - "3001:3001"
+
+  web:
+    build:
+      context: ../web
+      dockerfile: Dockerfile
+    environment:
+      VITE_API_URL: http://localhost:3001
+    depends_on:
+      - api
+    ports:
+      - "5173:5173"
+
+volumes:
+  vertex_pgdata:

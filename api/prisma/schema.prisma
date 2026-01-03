@@ -1,0 +1,81 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Claim {
+  id        String     @id @default(uuid())
+  statement String
+  domain    String
+  createdAt DateTime   @default(now())
+
+  evidences Evidence[]
+  conflicts Conflict[]
+}
+
+model Evidence {
+  id         String       @id @default(uuid())
+  claimId    String
+  type       EvidenceType
+  source     String
+  sourceType SourceType
+  content    String
+  createdAt  DateTime     @default(now())
+
+  claim Claim @relation(fields: [claimId], references: [id])
+
+  notes EvidenceNote[] @relation("EvidenceToNotes")
+
+  @@index([claimId])
+  @@index([source])
+}
+
+model Conflict {
+  id          String   @id @default(uuid())
+  claimId     String
+  aEvidenceId String
+  bEvidenceId String
+  createdAt   DateTime @default(now())
+
+  claim Claim @relation(fields: [claimId], references: [id])
+
+  @@unique([claimId, aEvidenceId, bEvidenceId])
+  @@index([claimId])
+}
+
+model EvidenceNote {
+  id        String        @id @default(uuid())
+  evidenceId String
+  dimension NoteDimension
+  rating    Int
+  rationale String
+  createdAt DateTime      @default(now())
+
+  evidence Evidence @relation("EvidenceToNotes", fields: [evidenceId], references: [id])
+
+  @@index([evidenceId])
+}
+
+enum EvidenceType {
+  SUPPORT
+  CONTRADICT
+}
+
+enum SourceType {
+  EMPIRICAL
+  THEORETICAL
+  TESTIMONIAL
+  LOGICAL
+}
+
+enum NoteDimension {
+  RIGOR
+  TRANSPARENCY
+  BIAS
+  REPRODUCIBILITY
+  RELEVANCE
+}
